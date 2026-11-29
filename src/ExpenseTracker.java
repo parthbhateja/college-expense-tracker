@@ -28,8 +28,24 @@ public class ExpenseTracker {
                     System.out.print("What did you buy? ");
                     String name = scanner.nextLine();
 
-                    System.out.print("How much did it cost? $");
-                    String amount = scanner.nextLine();
+                    String amount;
+
+                    while (true) {
+                        System.out.print("How much did it cost? $");
+                        amount = scanner.nextLine().trim();
+
+                        try {
+                            double price = Double.parseDouble(amount);
+
+                            if (Double.isFinite(price) && price > 0) {
+                                break;
+                            }
+
+                            System.out.println("Please enter an amount greater than 0.");
+                        } catch (NumberFormatException e) {
+                            System.out.println("Invalid amount. Please enter a number.");
+                        }
+                    }
 
                     System.out.print("Category (Food, Shopping, etc.): ");
                     String category = scanner.nextLine();
