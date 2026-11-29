@@ -1,14 +1,24 @@
 import java.util.Scanner;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.io.IOException;
+import java.io.File;
+import java.io.FileReader;
+import java.io.BufferedReader;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 
 public class ExpenseTracker {
 
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
         ArrayList<String> expenses = new ArrayList<>();
+        ArrayList<String> expenseNames = new ArrayList<>();
         ArrayList<Double> amounts = new ArrayList<>();
         ArrayList<String> categories = new ArrayList<>();
+        loadExpenses(expenseNames, amounts, categories, expenses);
         String choice = "";
 
         System.out.println("Welcome to College Expense Tracker!");
@@ -73,6 +83,7 @@ public class ExpenseTracker {
 
 
                     expenses.add(name + " - $" + amount + " (" + category + ")");
+                    expenseNames.add(name);
                     amounts.add(Double.parseDouble(amount));
                     categories.add(category);
 
@@ -110,6 +121,7 @@ public class ExpenseTracker {
                     }
                     break;
                 case "4":
+                    saveExpenses(expenseNames, amounts, categories);
                     System.out.println("Goodbye!");
                     break;
                 default:
@@ -118,5 +130,79 @@ public class ExpenseTracker {
         }
 
         scanner.close();
+    }
+
+    private static void loadExpenses(ArrayList<String> expenseNames,
+                                     ArrayList<Double> amounts,
+                                     ArrayList<String> categories,
+                                     ArrayList<String> expenses) {
+
+        File file = new File("expenses.csv");
+
+        if (!file.exists()) {
+            return;
+        }
+
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            reader.readLine();
+
+            String line;
+            Pattern pattern = Pattern.compile(
+                    "^\"((?:[^\"]|\"\")*)\",([^,]+),\"((?:[^\"]|\"\")*)\"$");
+
+            while ((line = reader.readLine()) != null) {
+                Matcher matcher = pattern.matcher(line);
+
+                if (!matcher.matches()) {
+                    continue;
+                }
+
+                String name = matcher.group(1).replace("\"\"", "\"");
+                String category = matcher.group(3).replace("\"\"", "\"");
+
+                try {
+                    double amount = Double.parseDouble(matcher.group(2));
+
+                    if (name.isBlank() || category.isBlank()
+                            || !Double.isFinite(amount) || amount <= 0) {
+                        continue;
+                    }
+
+                    expenseNames.add(name);
+                    amounts.add(amount);
+                    categories.add(category);
+                    expenses.add(name + " - $" + String.format("%.2f", amount)
+                            + " (" + category + ")");
+
+                } catch (NumberFormatException e) {
+                    System.out.println("Skipping an invalid expense amount.");
+                }
+            }
+
+            System.out.println("Saved expenses loaded successfully!");
+
+        } catch (IOException e) {
+            System.out.println("Error loading expenses: " + e.getMessage());
+        }
+    }
+
+    private static void saveExpenses(ArrayList<String> expenseNames,
+                                     ArrayList<Double> amounts,
+                                     ArrayList<String> categories) {
+        try (PrintWriter writer = new PrintWriter(new FileWriter("expenses.csv"))) {
+            writer.println("Name,Amount,Category");
+
+            for (int i = 0; i < expenseNames.size(); i++) {
+                String name = expenseNames.get(i).replace("\"", "\"\"");
+                String category = categories.get(i).replace("\"", "\"\"");
+
+                writer.println("\"" + name + "\"," + amounts.get(i)
+                        + ",\"" + category + "\"");
+            }
+
+            System.out.println("Expenses saved successfully!");
+        } catch (IOException e) {
+            System.out.println("Error saving expenses: " + e.getMessage());
+        }
     }
 }
