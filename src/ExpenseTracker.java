@@ -1,11 +1,14 @@
 import java.util.Scanner;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 
 public class ExpenseTracker {
 
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
         ArrayList<String> expenses = new ArrayList<>();
+        ArrayList<Double> amounts = new ArrayList<>();
+        ArrayList<String> categories = new ArrayList<>();
         String choice = "";
 
         System.out.println("Welcome to College Expense Tracker!");
@@ -32,6 +35,8 @@ public class ExpenseTracker {
                     String category = scanner.nextLine();
 
                     expenses.add(name + " - $" + amount + " (" + category + ")");
+                    amounts.add(Double.parseDouble(amount));
+                    categories.add(category);
 
                     System.out.println("Expense entered: " + name
                             + " - $" + amount + " (" + category + ")");
@@ -48,7 +53,23 @@ public class ExpenseTracker {
                     }
                     break;
                 case "3":
-                    System.out.println("View Spending Totals selected.");
+                    double total = 0;
+                    LinkedHashMap<String, Double> categoryTotals = new LinkedHashMap<>();
+
+                    for (int i = 0; i < amounts.size(); i++) {
+                        double price = amounts.get(i);
+                        String type = categories.get(i);
+
+                        total += price;
+                        categoryTotals.put(type, categoryTotals.getOrDefault(type, 0.0) + price);
+                    }
+
+                    System.out.printf("Total Spending: $%.2f%n", total);
+
+                    System.out.println("Spending by Category:");
+                    for (String type : categoryTotals.keySet()) {
+                        System.out.printf("%s: $%.2f%n", type, categoryTotals.get(type));
+                    }
                     break;
                 case "4":
                     System.out.println("Goodbye!");
