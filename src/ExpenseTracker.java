@@ -25,8 +25,18 @@ public class ExpenseTracker {
 
             switch (choice) {
                 case "1":
-                    System.out.print("What did you buy? ");
-                    String name = scanner.nextLine();
+                    String name;
+
+                    while (true) {
+                        System.out.print("What did you buy? ");
+                        name = scanner.nextLine().trim();
+
+                        if (!name.isEmpty()) {
+                            break;
+                        }
+
+                        System.out.println("Purchase name cannot be empty. Try again.");
+                    }
 
                     String amount;
 
@@ -46,9 +56,21 @@ public class ExpenseTracker {
                             System.out.println("Invalid amount. Please enter a number.");
                         }
                     }
+                    
+                    
+                    String category;
 
-                    System.out.print("Category (Food, Shopping, etc.): ");
-                    String category = scanner.nextLine();
+                    while (true) {
+                        System.out.print("Category (Food, Shopping, etc.): ");
+                        category = scanner.nextLine().trim();
+
+                        if (!category.isEmpty()) {
+                            break;
+                        }
+
+                        System.out.println("Category cannot be empty. Try again.");
+                    }
+
 
                     expenses.add(name + " - $" + amount + " (" + category + ")");
                     amounts.add(Double.parseDouble(amount));
