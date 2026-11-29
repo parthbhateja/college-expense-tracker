@@ -29,8 +29,9 @@ public class ExpenseTracker {
             System.out.println("2. View Expenses");
             System.out.println("3. View Spending Totals");
             System.out.println("4. Exit");
+            System.out.println("5. Delete Expense");
 
-            System.out.print("Choose an option (1-4): ");
+            System.out.print("Choose an option (1-5): ");
             choice = scanner.nextLine();
 
             switch (choice) {
@@ -124,6 +125,39 @@ public class ExpenseTracker {
                     saveExpenses(expenseNames, amounts, categories);
                     System.out.println("Goodbye!");
                     break;
+                case "5":
+                    if (expenses.isEmpty()) {
+                        System.out.println("No expenses to delete.");
+                    } else {
+                        System.out.println("Select an expense to delete:");
+
+                        for (int i = 0; i < expenses.size(); i++) {
+                            System.out.println((i + 1) + ". " + expenses.get(i));
+                        }
+
+                        System.out.print("Enter expense number to delete: ");
+                        String selection = scanner.nextLine().trim();
+
+                        try {
+                            int index = Integer.parseInt(selection) - 1;
+
+                            if (index >= 0 && index < expenses.size()) {
+                                String deleted = expenses.remove(index);
+                                expenseNames.remove(index);
+                                amounts.remove(index);
+                                categories.remove(index);
+
+                                System.out.println("Deleted: " + deleted);
+                            } else {
+                                System.out.println("Invalid expense number.");
+                            }
+
+                        } catch (NumberFormatException e) {
+                            System.out.println("Please enter a valid number.");
+                        }   
+                    }
+                    break;
+
                 default:
                     System.out.println("Invalid option. Try again.");
             }
