@@ -12,21 +12,18 @@ import java.util.Scanner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** A command-line college expense tracker with CSV storage and monthly budgets. */
 public class ExpenseTracker {
     private static final String EXPENSE_FILE = "expenses.csv";
     private static final String BUDGET_FILE = "monthly-budget.txt";
 
-    // Supports both the original 3-column CSV and the new 4-column CSV.
     private static final Pattern CSV_ROW = Pattern.compile(
-            "^\"((?:[^\"]|\"\")*)\",([^,]+),\"((?:[^\"]|\"\")*)\"(?:,([^,]*))?$");
+            "^\"(2(?:[^\"]|\"\")*)\",([^,]+),\"((?:[^\"]|\"\")*)\"(?:,([^,]*))?$");
 
-    /** Groups all fields for a single purchase into one object. */
     private static class Expense {
         String name;
         double amount;
         String category;
-        LocalDate date; // null means the old CSV did not record a date
+        LocalDate date; 
 
         Expense(String name, double amount, String category, LocalDate date) {
             this.name = name;
@@ -95,7 +92,6 @@ public class ExpenseTracker {
         }
     }
 
-    /** Adds a purchase with today's date. */
     private static void addExpense(Scanner scanner, ArrayList<Expense> expenses) {
         String name = readRequiredText(scanner, "What did you buy? ", "Purchase name");
         double amount = readPositiveAmount(scanner, "How much did it cost? $");
@@ -143,7 +139,6 @@ public class ExpenseTracker {
         }
     }
 
-    /** Recalculates totals after additions or deletions. */
     private static void viewSpendingTotals(ArrayList<Expense> expenses) {
         double total = 0;
         LinkedHashMap<String, Double> categoryTotals = new LinkedHashMap<>();
@@ -185,7 +180,6 @@ public class ExpenseTracker {
         }
     }
 
-    /** A single budget limit applies to each month, resetting the spending total monthly. */
     private static double setMonthlyBudget(Scanner scanner) {
         while (true) {
             System.out.print("Enter monthly budget ($0 to turn off): $");
@@ -234,8 +228,6 @@ public class ExpenseTracker {
                     + " older expense(s) have unknown dates and are excluded from monthly totals.");
         }
     }
-
-    /** Reads previous CSV data; old 3-column records keep an unknown date. */
     private static ArrayList<Expense> loadExpenses() {
         ArrayList<Expense> expenses = new ArrayList<>();
         File file = new File(EXPENSE_FILE);
