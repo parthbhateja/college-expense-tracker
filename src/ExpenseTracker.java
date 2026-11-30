@@ -1,242 +1,319 @@
-import java.util.Scanner;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.io.FileWriter;
-import java.io.PrintWriter;
-import java.io.IOException;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
-import java.io.BufferedReader;
-import java.util.regex.Pattern;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Scanner;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+/** A command-line college expense tracker with CSV storage and monthly budgets. */
 public class ExpenseTracker {
+    private static final String EXPENSE_FILE = "expenses.csv";
+    private static final String BUDGET_FILE = "monthly-budget.txt";
+
+    // Supports both the original 3-column CSV and the new 4-column CSV.
+    private static final Pattern CSV_ROW = Pattern.compile(
+            "^\"((?:[^\"]|\"\")*)\",([^,]+),\"((?:[^\"]|\"\")*)\"(?:,([^,]*))?$");
+
+    /** Groups all fields for a single purchase into one object. */
+    private static class Expense {
+        String name;
+        double amount;
+        String category;
+        LocalDate date; // null means the old CSV did not record a date
+
+        Expense(String name, double amount, String category, LocalDate date) {
+            this.name = name;
+            this.amount = amount;
+            this.category = category;
+            this.date = date;
+        }
+
+        String display() {
+            String dateText = (date == null) ? "date unknown" : date.toString();
+            return String.format("%s - $%.2f (%s) [%s]", name, amount, category, dateText);
+        }
+    }
 
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
-        ArrayList<String> expenses = new ArrayList<>();
-        ArrayList<String> expenseNames = new ArrayList<>();
-        ArrayList<Double> amounts = new ArrayList<>();
-        ArrayList<String> categories = new ArrayList<>();
-        loadExpenses(expenseNames, amounts, categories, expenses);
-        String choice = "";
+        ArrayList<Expense> expenses = loadExpenses();
+        double monthlyBudget = loadBudget();
 
         System.out.println("Welcome to College Expense Tracker!");
 
-        while (!choice.equals("4")) {
+        while (true) {
             System.out.println();
             System.out.println("1. Add Expense");
             System.out.println("2. View Expenses");
             System.out.println("3. View Spending Totals");
             System.out.println("4. Exit");
             System.out.println("5. Delete Expense");
-
-            System.out.print("Choose an option (1-5): ");
-            choice = scanner.nextLine();
+            System.out.println("6. Set Monthly Budget");
+            System.out.println("7. View Monthly Budget");
+            System.out.print("Choose an option (1-7): ");
+            String choice = scanner.nextLine().trim();
 
             switch (choice) {
                 case "1":
-                    String name;
-
-                    while (true) {
-                        System.out.print("What did you buy? ");
-                        name = scanner.nextLine().trim();
-
-                        if (!name.isEmpty()) {
-                            break;
-                        }
-
-                        System.out.println("Purchase name cannot be empty. Try again.");
+                    addExpense(scanner, expenses);
+                    if (monthlyBudget > 0) {
+                        showMonthlyBudget(expenses, monthlyBudget);
                     }
-
-                    String amount;
-
-                    while (true) {
-                        System.out.print("How much did it cost? $");
-                        amount = scanner.nextLine().trim();
-
-                        try {
-                            double price = Double.parseDouble(amount);
-
-                            if (Double.isFinite(price) && price > 0) {
-                                break;
-                            }
-
-                            System.out.println("Please enter an amount greater than 0.");
-                        } catch (NumberFormatException e) {
-                            System.out.println("Invalid amount. Please enter a number.");
-                        }
-                    }
-                    
-                    
-                    String category;
-
-                    while (true) {
-                        System.out.print("Category (Food, Shopping, etc.): ");
-                        category = scanner.nextLine().trim();
-
-                        if (!category.isEmpty()) {
-                            break;
-                        }
-
-                        System.out.println("Category cannot be empty. Try again.");
-                    }
-
-
-                    expenses.add(name + " - $" + amount + " (" + category + ")");
-                    expenseNames.add(name);
-                    amounts.add(Double.parseDouble(amount));
-                    categories.add(category);
-
-                    System.out.println("Expense entered: " + name
-                            + " - $" + amount + " (" + category + ")");
                     break;
                 case "2":
-                    if (expenses.isEmpty()) {
-                        System.out.println("No expenses recorded yet.");
-                    } else {
-                        System.out.println("Your Expenses:");
-
-                        for (String expense : expenses) {
-                            System.out.println("- " + expense);
-                        }
-                    }
+                    viewExpenses(expenses);
                     break;
                 case "3":
-                    double total = 0;
-                    LinkedHashMap<String, Double> categoryTotals = new LinkedHashMap<>();
-
-                    for (int i = 0; i < amounts.size(); i++) {
-                        double price = amounts.get(i);
-                        String type = categories.get(i);
-
-                        total += price;
-                        categoryTotals.put(type, categoryTotals.getOrDefault(type, 0.0) + price);
-                    }
-
-                    System.out.printf("Total Spending: $%.2f%n", total);
-
-                    System.out.println("Spending by Category:");
-                    for (String type : categoryTotals.keySet()) {
-                        System.out.printf("%s: $%.2f%n", type, categoryTotals.get(type));
-                    }
+                    viewSpendingTotals(expenses);
                     break;
                 case "4":
-                    saveExpenses(expenseNames, amounts, categories);
+                    saveExpenses(expenses);
+                    saveBudget(monthlyBudget);
                     System.out.println("Goodbye!");
-                    break;
+                    scanner.close();
+                    return;
                 case "5":
-                    if (expenses.isEmpty()) {
-                        System.out.println("No expenses to delete.");
-                    } else {
-                        System.out.println("Select an expense to delete:");
-
-                        for (int i = 0; i < expenses.size(); i++) {
-                            System.out.println((i + 1) + ". " + expenses.get(i));
-                        }
-
-                        System.out.print("Enter expense number to delete: ");
-                        String selection = scanner.nextLine().trim();
-
-                        try {
-                            int index = Integer.parseInt(selection) - 1;
-
-                            if (index >= 0 && index < expenses.size()) {
-                                String deleted = expenses.remove(index);
-                                expenseNames.remove(index);
-                                amounts.remove(index);
-                                categories.remove(index);
-
-                                System.out.println("Deleted: " + deleted);
-                            } else {
-                                System.out.println("Invalid expense number.");
-                            }
-
-                        } catch (NumberFormatException e) {
-                            System.out.println("Please enter a valid number.");
-                        }   
-                    }
+                    deleteExpense(scanner, expenses);
                     break;
-
+                case "6":
+                    monthlyBudget = setMonthlyBudget(scanner);
+                    showMonthlyBudget(expenses, monthlyBudget);
+                    break;
+                case "7":
+                    showMonthlyBudget(expenses, monthlyBudget);
+                    break;
                 default:
                     System.out.println("Invalid option. Try again.");
             }
         }
-
-        scanner.close();
     }
 
-    private static void loadExpenses(ArrayList<String> expenseNames,
-                                     ArrayList<Double> amounts,
-                                     ArrayList<String> categories,
-                                     ArrayList<String> expenses) {
+    /** Adds a purchase with today's date. */
+    private static void addExpense(Scanner scanner, ArrayList<Expense> expenses) {
+        String name = readRequiredText(scanner, "What did you buy? ", "Purchase name");
+        double amount = readPositiveAmount(scanner, "How much did it cost? $");
+        String category = readRequiredText(scanner, "Category (Food, Shopping, etc.): ", "Category");
+        Expense expense = new Expense(name, amount, category, LocalDate.now());
+        expenses.add(expense);
+        System.out.println("Expense entered: " + expense.display());
+    }
 
-        File file = new File("expenses.csv");
+    private static String readRequiredText(Scanner scanner, String prompt, String fieldName) {
+        while (true) {
+            System.out.print(prompt);
+            String value = scanner.nextLine().trim();
+            if (!value.isEmpty()) {
+                return value;
+            }
+            System.out.println(fieldName + " cannot be empty. Try again.");
+        }
+    }
 
-        if (!file.exists()) {
+    private static double readPositiveAmount(Scanner scanner, String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String input = scanner.nextLine().trim();
+            try {
+                double value = Double.parseDouble(input);
+                if (Double.isFinite(value) && value > 0) {
+                    return value;
+                }
+                System.out.println("Please enter an amount greater than 0.");
+            } catch (NumberFormatException e) {
+                System.out.println("Invalid amount. Please enter a number.");
+            }
+        }
+    }
+
+    private static void viewExpenses(ArrayList<Expense> expenses) {
+        if (expenses.isEmpty()) {
+            System.out.println("No expenses recorded yet.");
             return;
         }
+        System.out.println("Your Expenses:");
+        for (Expense expense : expenses) {
+            System.out.println("- " + expense.display());
+        }
+    }
 
+    /** Recalculates totals after additions or deletions. */
+    private static void viewSpendingTotals(ArrayList<Expense> expenses) {
+        double total = 0;
+        LinkedHashMap<String, Double> categoryTotals = new LinkedHashMap<>();
+        for (Expense expense : expenses) {
+            total += expense.amount;
+            categoryTotals.put(expense.category,
+                    categoryTotals.getOrDefault(expense.category, 0.0) + expense.amount);
+        }
+        System.out.printf("Total Spending: $%.2f%n", total);
+        System.out.println("Spending by Category:");
+        if (categoryTotals.isEmpty()) {
+            System.out.println("No spending recorded yet.");
+        }
+        for (String category : categoryTotals.keySet()) {
+            System.out.printf("%s: $%.2f%n", category, categoryTotals.get(category));
+        }
+    }
+
+    private static void deleteExpense(Scanner scanner, ArrayList<Expense> expenses) {
+        if (expenses.isEmpty()) {
+            System.out.println("No expenses to delete.");
+            return;
+        }
+        System.out.println("Select an expense to delete:");
+        for (int i = 0; i < expenses.size(); i++) {
+            System.out.println((i + 1) + ". " + expenses.get(i).display());
+        }
+        System.out.print("Enter expense number to delete: ");
+        try {
+            int index = Integer.parseInt(scanner.nextLine().trim()) - 1;
+            if (index >= 0 && index < expenses.size()) {
+                Expense removed = expenses.remove(index);
+                System.out.println("Deleted: " + removed.display());
+            } else {
+                System.out.println("Invalid expense number.");
+            }
+        } catch (NumberFormatException e) {
+            System.out.println("Please enter a valid number.");
+        }
+    }
+
+    /** A single budget limit applies to each month, resetting the spending total monthly. */
+    private static double setMonthlyBudget(Scanner scanner) {
+        while (true) {
+            System.out.print("Enter monthly budget ($0 to turn off): $");
+            String input = scanner.nextLine().trim();
+            try {
+                double budget = Double.parseDouble(input);
+                if (Double.isFinite(budget) && budget >= 0) {
+                    System.out.printf("Monthly budget %s%n",
+                            budget == 0 ? "turned off." : String.format("set to $%.2f.", budget));
+                    return budget;
+                }
+                System.out.println("Budget must be zero or greater.");
+            } catch (NumberFormatException e) {
+                System.out.println("Invalid budget. Please enter a number.");
+            }
+        }
+    }
+
+    private static void showMonthlyBudget(ArrayList<Expense> expenses, double monthlyBudget) {
+        YearMonth currentMonth = YearMonth.now();
+        double spentThisMonth = 0;
+        int undatedExpenses = 0;
+        for (Expense expense : expenses) {
+            if (expense.date == null) {
+                undatedExpenses++;
+            } else if (YearMonth.from(expense.date).equals(currentMonth)) {
+                spentThisMonth += expense.amount;
+            }
+        }
+
+        System.out.println("Monthly Budget Summary - " + currentMonth);
+        System.out.printf("Spent This Month: $%.2f%n", spentThisMonth);
+        if (monthlyBudget <= 0) {
+            System.out.println("No monthly budget set. Choose option 6 to set one.");
+        } else {
+            System.out.printf("Monthly Spending Limit: $%.2f%n", monthlyBudget);
+            double remaining = monthlyBudget - spentThisMonth;
+            if (remaining >= 0) {
+                System.out.printf("Remaining Budget: $%.2f%n", remaining);
+            } else {
+                System.out.printf("WARNING: You are $%.2f over your budget!%n", -remaining);
+            }
+        }
+        if (undatedExpenses > 0) {
+            System.out.println("Note: " + undatedExpenses
+                    + " older expense(s) have unknown dates and are excluded from monthly totals.");
+        }
+    }
+
+    /** Reads previous CSV data; old 3-column records keep an unknown date. */
+    private static ArrayList<Expense> loadExpenses() {
+        ArrayList<Expense> expenses = new ArrayList<>();
+        File file = new File(EXPENSE_FILE);
+        if (!file.exists()) {
+            return expenses;
+        }
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            reader.readLine();
-
-            String line;
-            Pattern pattern = Pattern.compile(
-                    "^\"((?:[^\"]|\"\")*)\",([^,]+),\"((?:[^\"]|\"\")*)\"$");
-
+            String line = reader.readLine(); // skip CSV header
             while ((line = reader.readLine()) != null) {
-                Matcher matcher = pattern.matcher(line);
-
+                Matcher matcher = CSV_ROW.matcher(line);
                 if (!matcher.matches()) {
+                    System.out.println("Skipping invalid CSV row.");
                     continue;
                 }
-
                 String name = matcher.group(1).replace("\"\"", "\"");
                 String category = matcher.group(3).replace("\"\"", "\"");
-
                 try {
                     double amount = Double.parseDouble(matcher.group(2));
-
-                    if (name.isBlank() || category.isBlank()
-                            || !Double.isFinite(amount) || amount <= 0) {
-                        continue;
+                    String dateText = matcher.group(4);
+                    LocalDate date = (dateText == null || dateText.isEmpty())
+                            ? null : LocalDate.parse(dateText);
+                    if (!name.isBlank() && !category.isBlank()
+                            && Double.isFinite(amount) && amount > 0) {
+                        expenses.add(new Expense(name, amount, category, date));
                     }
-
-                    expenseNames.add(name);
-                    amounts.add(amount);
-                    categories.add(category);
-                    expenses.add(name + " - $" + String.format("%.2f", amount)
-                            + " (" + category + ")");
-
-                } catch (NumberFormatException e) {
-                    System.out.println("Skipping an invalid expense amount.");
+                } catch (IllegalArgumentException e) {
+                    System.out.println("Skipping invalid CSV row.");
                 }
             }
-
             System.out.println("Saved expenses loaded successfully!");
-
         } catch (IOException e) {
             System.out.println("Error loading expenses: " + e.getMessage());
         }
+        return expenses;
     }
 
-    private static void saveExpenses(ArrayList<String> expenseNames,
-                                     ArrayList<Double> amounts,
-                                     ArrayList<String> categories) {
-        try (PrintWriter writer = new PrintWriter(new FileWriter("expenses.csv"))) {
-            writer.println("Name,Amount,Category");
-
-            for (int i = 0; i < expenseNames.size(); i++) {
-                String name = expenseNames.get(i).replace("\"", "\"\"");
-                String category = categories.get(i).replace("\"", "\"\"");
-
-                writer.println("\"" + name + "\"," + amounts.get(i)
-                        + ",\"" + category + "\"");
+    private static void saveExpenses(ArrayList<Expense> expenses) {
+        try (PrintWriter writer = new PrintWriter(new FileWriter(EXPENSE_FILE))) {
+            writer.println("Name,Amount,Category,Date");
+            for (Expense expense : expenses) {
+                String name = expense.name.replace("\"", "\"\"");
+                String category = expense.category.replace("\"", "\"\"");
+                String dateText = (expense.date == null) ? "" : expense.date.toString();
+                writer.println("\"" + name + "\"," + expense.amount + ",\""
+                        + category + "\"," + dateText);
             }
-
-            System.out.println("Expenses saved successfully!");
+            if (writer.checkError()) {
+                System.out.println("Error saving expenses.");
+            } else {
+                System.out.println("Expenses saved successfully!");
+            }
         } catch (IOException e) {
             System.out.println("Error saving expenses: " + e.getMessage());
+        }
+    }
+
+    private static double loadBudget() {
+        File file = new File(BUDGET_FILE);
+        if (!file.exists()) {
+            return 0;
+        }
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            double budget = Double.parseDouble(reader.readLine());
+            return Double.isFinite(budget) && budget >= 0 ? budget : 0;
+        } catch (IOException | NumberFormatException e) {
+            System.out.println("Could not load saved budget; starting without a limit.");
+            return 0;
+        }
+    }
+
+    private static void saveBudget(double budget) {
+        try (PrintWriter writer = new PrintWriter(new FileWriter(BUDGET_FILE))) {
+            writer.println(budget);
+            if (writer.checkError()) {
+                System.out.println("Error saving monthly budget.");
+            }
+        } catch (IOException e) {
+            System.out.println("Error saving monthly budget: " + e.getMessage());
         }
     }
 }
