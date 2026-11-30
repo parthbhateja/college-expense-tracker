@@ -9,21 +9,18 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Scanner;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+/** A command-line college expense tracker with CSV storage and monthly budgets. */
 public class ExpenseTracker {
     private static final String EXPENSE_FILE = "expenses.csv";
     private static final String BUDGET_FILE = "monthly-budget.txt";
 
-    private static final Pattern CSV_ROW = Pattern.compile(
-            "^\"(2(?:[^\"]|\"\")*)\",([^,]+),\"((?:[^\"]|\"\")*)\"(?:,([^,]*))?$");
-
+    /** Groups all fields for a single purchase into one object. */
     private static class Expense {
         String name;
         double amount;
         String category;
-        LocalDate date; 
+        LocalDate date; // null means the old CSV did not record a date
 
         Expense(String name, double amount, String category, LocalDate date) {
             this.name = name;
@@ -92,6 +89,7 @@ public class ExpenseTracker {
         }
     }
 
+    /** Adds a purchase with today's date. */
     private static void addExpense(Scanner scanner, ArrayList<Expense> expenses) {
         String name = readRequiredText(scanner, "What did you buy? ", "Purchase name");
         double amount = readPositiveAmount(scanner, "How much did it cost? $");
@@ -139,6 +137,7 @@ public class ExpenseTracker {
         }
     }
 
+    /** Recalculates totals after additions or deletions. */
     private static void viewSpendingTotals(ArrayList<Expense> expenses) {
         double total = 0;
         LinkedHashMap<String, Double> categoryTotals = new LinkedHashMap<>();
@@ -180,6 +179,7 @@ public class ExpenseTracker {
         }
     }
 
+    /** A single budget limit applies to each month, resetting the spending total monthly. */
     private static double setMonthlyBudget(Scanner scanner) {
         while (true) {
             System.out.print("Enter monthly budget ($0 to turn off): $");
@@ -228,6 +228,8 @@ public class ExpenseTracker {
                     + " older expense(s) have unknown dates and are excluded from monthly totals.");
         }
     }
+
+    /** Reads previous CSV data; old 3-column records keep an unknown date. */
     private static ArrayList<Expense> loadExpenses() {
         ArrayList<Expense> expenses = new ArrayList<>();
         File file = new File(EXPENSE_FILE);
@@ -235,23 +237,25 @@ public class ExpenseTracker {
             return expenses;
         }
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String line = reader.readLine(); // skip CSV header
+            reader.readLine(); // skip CSV header
+            String line;
             while ((line = reader.readLine()) != null) {
-                Matcher matcher = CSV_ROW.matcher(line);
-                if (!matcher.matches()) {
+                ArrayList<String> fields = parseCsvFields(line);
+                if (fields == null || (fields.size() != 3 && fields.size() != 4)) {
                     System.out.println("Skipping invalid CSV row.");
                     continue;
                 }
-                String name = matcher.group(1).replace("\"\"", "\"");
-                String category = matcher.group(3).replace("\"\"", "\"");
                 try {
-                    double amount = Double.parseDouble(matcher.group(2));
-                    String dateText = matcher.group(4);
-                    LocalDate date = (dateText == null || dateText.isEmpty())
-                            ? null : LocalDate.parse(dateText);
+                    String name = fields.get(0);
+                    double amount = Double.parseDouble(fields.get(1).trim());
+                    String category = fields.get(2);
+                    String dateText = fields.size() == 4 ? fields.get(3).trim() : "";
+                    LocalDate date = dateText.isEmpty() ? null : LocalDate.parse(dateText);
                     if (!name.isBlank() && !category.isBlank()
                             && Double.isFinite(amount) && amount > 0) {
                         expenses.add(new Expense(name, amount, category, date));
+                    } else {
+                        System.out.println("Skipping invalid CSV row.");
                     }
                 } catch (IllegalArgumentException e) {
                     System.out.println("Skipping invalid CSV row.");
@@ -262,6 +266,34 @@ public class ExpenseTracker {
             System.out.println("Error loading expenses: " + e.getMessage());
         }
         return expenses;
+    }
+
+    /** Splits a CSV line, including names/categories containing quoted commas or quotes. */
+    private static ArrayList<String> parseCsvFields(String line) {
+        ArrayList<String> fields = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') {
+                if (quoted && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                    field.append('"');
+                    i++;
+                } else {
+                    quoted = !quoted;
+                }
+            } else if (c == ',' && !quoted) {
+                fields.add(field.toString());
+                field.setLength(0);
+            } else {
+                field.append(c);
+            }
+        }
+        if (quoted) {
+            return null;
+        }
+        fields.add(field.toString());
+        return fields;
     }
 
     private static void saveExpenses(ArrayList<Expense> expenses) {
