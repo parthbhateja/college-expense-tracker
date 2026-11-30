@@ -132,4 +132,4 @@ One limitation right now is that purchases saved before I added date tracking do
 
 ## Demo Video
 
-Demo video: Coming soon.
+Demo video: https://youtu.be/NI9G3zWZKZw
